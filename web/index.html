@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trợ lý Thuế Việt Nam — Hệ thống RAG & Tính thuế</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Thanh điều hướng bên trái -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3L3 8v2h18V8l-9-5z" />
+            <path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18" />
+          </svg>
+        </div>
+        <div>
+          <h1>Trợ lý Thuế VN</h1>
+          <p>Tra cứu RAG & Tính thuế</p>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Điều hướng chính">
+        <button class="nav-item active" data-tab="chat" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span>Hỏi đáp Thuế AI</span>
+        </button>
+        <button class="nav-item" data-tab="calc" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="2" width="16" height="20" rx="2" />
+            <line x1="8" y1="6" x2="16" y2="6" />
+            <line x1="8" y1="10" x2="10" y2="10" />
+            <line x1="14" y1="10" x2="16" y2="10" />
+            <line x1="8" y1="14" x2="10" y2="14" />
+            <line x1="14" y1="14" x2="16" y2="14" />
+            <line x1="8" y1="18" x2="16" y2="18" />
+          </svg>
+          <span>Máy tính Thuế</span>
+        </button>
+        <button class="nav-item" data-tab="docs" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="14" y2="17" />
+          </svg>
+          <span>Kho Văn bản Luật</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="section-label">Câu hỏi gợi ý nhanh</div>
+        <div class="quick-prompts" id="quickPrompts"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="status-card" id="healthCard">
+          <div class="status-row">
+            <span class="status-dot offline" id="statusDot"></span>
+            <strong id="statusText">Đang kiểm tra...</strong>
+          </div>
+          <div class="status-metrics">
+            <span id="metricDocs">0 văn bản</span>
+            <span id="metricRam">0 MB RAM</span>
+          </div>
+          <div class="status-sub" id="metricBackend">Chế độ: extractive</div>
+        </div>
+        <button class="btn-secondary btn-full" id="openSettingsBtn" type="button">
+          Cài đặt kết nối AI
+        </button>
+      </div>
+    </aside>
+
+    <!-- Nội dung chính -->
+    <main class="main-area">
+      <!-- Header gọn trên mobile / tiêu đề tab -->
+      <header class="topbar">
+        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+        <div>
+          <h2 id="pageTitle">Hỏi đáp Pháp luật Thuế Việt Nam</h2>
+          <p id="pageSubtitle">Tìm kiếm lai (FTS5 BM25 + Vector ONNX) kèm căn cứ pháp lý & tính toán chính xác</p>
+        </div>
+        <div class="topbar-actions" id="chatActions">
+          <button class="btn-ghost" id="clearChatBtn" type="button">Cuộc hội thoại mới</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: CHAT -->
+      <section class="tab-panel active" id="tab-chat">
+        <div class="chat-stream" id="chatStream"></div>
+
+        <form class="chat-composer" id="chatForm">
+          <div class="composer-box">
+            <textarea
+              id="chatInput"
+              rows="1"
+              placeholder="Nhập câu hỏi thuế hoặc bài toán thuế cần tính (Enter để gửi, Shift+Enter xuống dòng)..."
+            ></textarea>
+            <button class="btn-primary send-btn" id="sendBtn" type="submit" aria-label="Gửi câu hỏi">
+              <span>Gửi</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+            </button>
+          </div>
+          <div class="composer-hint">
+            <span>Hỗ trợ quy định mới 2025–2026: NQ 110/2025 (giảm trừ 15,5tr/6,2tr), Luật TNCN 109/2025 (5 bậc), Luật TNDN 67/2025 (15%/17%/20%), Luật GTGT 48/2024.</span>
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 2: MÁY TÍNH THUẾ -->
+      <section class="tab-panel" id="tab-calc">
+        <div class="calc-layout">
+          <div class="card">
+            <div class="calc-tabs" role="tablist">
+              <button class="calc-tab active" data-calc="TNCN" type="button">Thuế TNCN</button>
+              <button class="calc-tab" data-calc="GTGT" type="button">Thuế GTGT</button>
+              <button class="calc-tab" data-calc="TNDN" type="button">Thuế TNDN</button>
+              <button class="calc-tab" data-calc="LATE" type="button">Tiền chậm nộp</button>
+            </div>
+
+            <!-- Form TNCN -->
+            <form class="calc-form active" id="form-TNCN">
+              <div class="field-group">
+                <label>Chế độ áp dụng</label>
+                <div class="radio-cards">
+                  <label class="radio-card">
+                    <input type="radio" name="tncn_regime" value="2026" checked />
+                    <div>
+                      <strong>Từ năm 2026 (Mới)</strong>
+                      <span>15,5 tr / 6,2 tr · Biểu 5 bậc</span>
+                    </div>
+                  </label>
+                  <label class="radio-card">
+                    <input type="radio" name="tncn_regime" value="legacy_2025" />
+                    <div>
+                      <strong>Trước 2026 (Cũ)</strong>
+                      <span>11 tr / 4,4 tr · Biểu 7 bậc</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field-group">
+                  <label for="tncn_gross">Thu nhập chịu thuế / tháng (VNĐ)</label>
+                  <input id="tncn_gross" type="number" min="0" step="100000" value="30000000" required />
+                </div>
+                <div class="field-group">
+                  <label for="tncn_deps">Số người phụ thuộc</label>
+                  <input id="tncn_deps" type="number" min="0" max="20" value="0" />
+                </div>
+              </div>
+              <label class="checkbox-row">
+                <input id="tncn_ins_auto" type="checkbox" />
+                <span>Tự động trừ 10,5% bảo hiểm bắt buộc (BHXH 8% + BHYT 1,5% + BHTN 1%)</span>
+              </label>
+              <button class="btn-primary" type="submit">Tính thuế TNCN</button>
+            </form>
+
+            <!-- Form GTGT -->
+            <form class="calc-form" id="form-GTGT">
+              <div class="field-row">
+                <div class="field-group">
+                  <label for="gtgt_rev">Doanh thu chưa gồm GTGT (VNĐ)</label>
+                  <input id="gtgt_rev" type="number" min="0" step="1000000" value="500000000" required />
+                </div>
+                <div class="field-group">
+                  <label for="gtgt_rate">Thuế suất GTGT (%)</label>
+                  <select id="gtgt_rate">
+                    <option value="0.10" selected>10% (Phổ thông)</option>
+                    <option value="0.08">8% (Giảm thuế nếu áp dụng)</option>
+                    <option value="0.05">5% (Hàng thiết yếu)</option>
+                    <option value="0">0% (Xuất khẩu)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="gtgt_input">Thuế GTGT đầu vào được khấu trừ (VNĐ)</label>
+                <input id="gtgt_input" type="number" min="0" step="1000000" value="30000000" />
+              </div>
+              <button class="btn-primary" type="submit">Tính thuế GTGT</button>
+            </form>
+
+            <!-- Form TNDN -->
+            <form class="calc-form" id="form-TNDN">
+              <div class="field-group">
+                <label for="tndn_income">Thu nhập / lợi nhuận tính thuế (VNĐ)</label>
+                <input id="tndn_income" type="number" min="0" step="1000000" value="850000000" required />
+              </div>
+              <div class="field-group">
+                <label for="tndn_rate">Mức thuế suất (Luật TNDN 67/2025/QH15)</label>
+                <select id="tndn_rate">
+                  <option value="0.20" selected>20% — Mức phổ thông</option>
+                  <option value="0.17">17% — Doanh thu năm trên 3 tỷ đến 50 tỷ</option>
+                  <option value="0.15">15% — Doanh thu năm không quá 3 tỷ</option>
+                </select>
+              </div>
+              <button class="btn-primary" type="submit">Tính thuế TNDN</button>
+            </form>
+
+            <!-- Form LATE -->
+            <form class="calc-form" id="form-LATE">
+              <div class="field-row">
+                <div class="field-group">
+                  <label for="late_amt">Số tiền thuế nợ (VNĐ)</label>
+                  <input id="late_amt" type="number" min="0" step="1000000" value="100000000" required />
+                </div>
+                <div class="field-group">
+                  <label for="late_days">Số ngày chậm nộp</label>
+                  <input id="late_days" type="number" min="0" max="10000" value="30" required />
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="late_rate">Tỷ lệ tính chậm nộp (mặc định Điều 59 Luật QLT: 0,03%/ngày)</label>
+                <input id="late_rate" type="number" min="0" step="0.0001" value="0.0003" />
+              </div>
+              <button class="btn-primary" type="submit">Tính tiền chậm nộp</button>
+            </form>
+          </div>
+
+          <div class="card calc-result-card" id="calcResult">
+            <div class="empty-state">
+              <h3>Kết quả tính toán</h3>
+              <p>Nhập số liệu và nhấn nút tính toán để xem công thức, phân tích từng bậc và căn cứ pháp lý.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: KHO VĂN BẢN -->
+      <section class="tab-panel" id="tab-docs">
+        <div class="docs-toolbar">
+          <div class="docs-search-row">
+            <input id="docSearchInput" type="search" placeholder="Tìm tên luật, nghị định, thông tư (hỗ trợ cả không dấu)..." />
+            <button class="btn-primary upload-trigger-btn" id="openUploadBtn" type="button">
+              + Tải lên PDF / Word
+            </button>
+          </div>
+          <div class="filter-chips" id="docCategoryChips"></div>
+        </div>
+        <div class="docs-grid">
+          <div class="docs-list-pane" id="docsList"></div>
+          <div class="card docs-detail-pane" id="docDetailPane">
+            <div class="empty-state">
+              <h3>Chi tiết văn bản</h3>
+              <p>Chọn một văn bản bên trái để xem các điều khoản đã được nạp vào kho tri thức RAG.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Cài đặt kết nối AI -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settingsTitle">Cài đặt chế độ trả lời AI</h3>
+        <button class="icon-btn" id="closeSettingsBtn" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">
+          Mặc định hệ thống chạy chế độ <strong>Trích xuất RAG siêu nhẹ</strong> (không cần GPU hay API key).
+          Nếu muốn câu trả lời diễn giải mượt hơn, bạn có thể kết nối <strong>Ollama cục bộ</strong>, <strong>Gemini</strong>, <strong>OpenAI</strong> hoặc <strong>Groq</strong>.
+        </p>
+        <div class="field-group">
+          <label>Chọn nhanh cấu hình (Preset)</label>
+          <div class="preset-row">
+            <button class="chip" id="presetGeminiBtn" type="button">Gemini (Miễn phí)</button>
+            <button class="chip" id="presetOllamaBtn" type="button">Ollama (Cục bộ)</button>
+            <button class="chip" id="presetLightBtn" type="button">Siêu nhẹ (Không LLM)</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="cfgBackend">Chế độ xử lý</label>
+          <select id="cfgBackend">
+            <option value="extractive">Trích xuất RAG trực tiếp (Mặc định — nhanh, nhẹ nhất)</option>
+            <option value="openai_compat">LLM API tương thích OpenAI (Gemini / Ollama / OpenAI / Groq)</option>
+            <option value="local_qwen_lora">Qwen2.5-3B + LoRA cục bộ (yêu cầu đã cài torch/peft)</option>
+          </select>
+        </div>
+        <div id="apiFields" class="hidden">
+          <div class="field-group">
+            <label for="cfgApiBase">API Base URL</label>
+            <input id="cfgApiBase" type="url" placeholder="https://generativelanguage.googleapis.com/v1beta/openai" />
+          </div>
+          <div class="field-group">
+            <label for="cfgModel">Tên model</label>
+            <input id="cfgModel" type="text" placeholder="gemini-2.5-flash hoặc qwen2.5:3b" />
+          </div>
+          <div class="field-group">
+            <label for="cfgApiKey">API Key (để trống nếu dùng Ollama cục bộ)</label>
+            <input id="cfgApiKey" type="password" placeholder="AIza... hoặc sk-... (chỉ lưu trong trình duyệt của bạn)" />
+            <small class="field-hint">
+              Lấy Gemini API Key miễn phí tại
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>
+              (không tốn RAM máy bạn, không liên quan tài khoản chat này).
+            </small>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="resetSettingsBtn" type="button">Về mặc định</button>
+        <button class="btn-primary" id="saveSettingsBtn" type="button">Lưu cài đặt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tải lên tài liệu PDF / Word -->
+  <div class="modal-backdrop hidden" id="uploadModal" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+    <form class="modal-card" id="uploadForm">
+      <div class="modal-header">
+        <h3 id="uploadTitle">Tải lên văn bản thuế mới</h3>
+        <button class="icon-btn" id="closeUploadBtn" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">
+          Hỗ trợ <strong>.pdf</strong> (có lớp văn bản), <strong>.docx</strong> (đọc cả bảng biểu), <strong>.txt</strong>, <strong>.md</strong> (tối đa 15 MB).
+          Tài liệu được cắt đoạn và tạo vector ngay để tra cứu lập tức mà không cần khởi động lại máy chủ.
+        </p>
+        <div class="field-group">
+          <label for="uploadFile">Chọn file văn bản *</label>
+          <input id="uploadFile" type="file" accept=".pdf,.docx,.txt,.md" required />
+        </div>
+        <div class="field-group">
+          <label for="uploadLawTitle">Tên văn bản hiển thị (tùy chọn)</label>
+          <input id="uploadLawTitle" type="text" placeholder="Ví dụ: Nghị định 141/2026/NĐ-CP về hộ kinh doanh" />
+        </div>
+        <div class="field-row">
+          <div class="field-group">
+            <label for="uploadCategory">Nhóm thuế</label>
+            <select id="uploadCategory">
+              <option value="UPDATE_2026" selected>Cập nhật 2025–2026</option>
+              <option value="GTGT">Thuế GTGT</option>
+              <option value="TNDN">Thuế TNDN</option>
+              <option value="TNCN">Thuế TNCN</option>
+              <option value="QLT">Quản lý thuế</option>
+              <option value="HDDT">Hóa đơn điện tử</option>
+              <option value="HKD">Hộ kinh doanh</option>
+              <option value="XPHC">Xử phạt VPHC</option>
+              <option value="OTHER">Khác</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="uploadYear">Năm ban hành</label>
+            <input id="uploadYear" type="text" value="2026" maxlength="4" />
+          </div>
+        </div>
+        <div class="note-box hidden" id="uploadErrorBox"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelUploadBtn" type="button">Hủy</button>
+        <button class="btn-primary" id="submitUploadBtn" type="submit">Nạp vào kho RAG</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toast notification (thay thế window.alert) -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

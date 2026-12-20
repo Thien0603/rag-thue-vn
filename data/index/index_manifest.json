@@ -1,0 +1,7 @@
+{
+  "embed_model_name": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "embedding_dim": 384,
+  "chunk_count": 5566,
+  "doc_count": 43,
+  "built_at": "2026-12-20 10:38:11"
+}
